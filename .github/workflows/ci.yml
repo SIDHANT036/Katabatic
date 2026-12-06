@@ -262,9 +262,11 @@ jobs:
         with:
           packages: any::synthpop
 
-      - name: Pre-install CPU torch
+      - name: Pre-install CPU torch (same version as poetry.lock)
         if: matrix.torch
-        run: poetry run pip install "torch>=2.13.0,<3.0.0" --index-url https://download.pytorch.org/whl/cpu
+        run: |
+          TORCH_VER=$(python -c "import tomllib; print(next(p['version'] for p in tomllib.load(open('poetry.lock','rb'))['package'] if p['name']=='torch'))")
+          poetry run pip install "torch==${TORCH_VER}" --index-url https://download.pytorch.org/whl/cpu
 
       - name: Install with ${{ matrix.model }} extra
         run: poetry install --with dev -E ${{ matrix.model }} ${{ matrix.model == 'mst' && '--with mst' || '' }}
