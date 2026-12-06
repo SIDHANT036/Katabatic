@@ -122,13 +122,12 @@ def test_evaluate_without_artifact_kwargs_does_not_write_files(mixed_data, tmp_p
     assert list(tmp_path.iterdir()) == []
     assert results["fidelity_score"] is not None
 
+
 def test_all_null_categorical_columns_are_unavailable():
     real = pd.DataFrame({"cat": [None, None, None]})
     synth = pd.DataFrame({"cat": [None, None, None]})
 
-    ev = FidelityEvaluation(
-        real, synth, categorical_cols=["cat"], continuous_cols=[]
-    )
+    ev = FidelityEvaluation(real, synth, categorical_cols=["cat"], continuous_cols=[])
     results = ev.evaluate()
 
     assert results["categorical_score"] is None
@@ -139,9 +138,7 @@ def test_categorical_column_unavailable_when_real_is_all_null():
     real = pd.DataFrame({"cat": [None, None, None]})
     synth = pd.DataFrame({"cat": ["x", "y", "x"]})
 
-    ev = FidelityEvaluation(
-        real, synth, categorical_cols=["cat"], continuous_cols=[]
-    )
+    ev = FidelityEvaluation(real, synth, categorical_cols=["cat"], continuous_cols=[])
     results = ev.evaluate()
 
     assert results["categorical_score"] is None
@@ -152,9 +149,7 @@ def test_all_null_continuous_column_is_unavailable():
     real = pd.DataFrame({"num": [None, None, None]})
     synth = pd.DataFrame({"num": [1.0, 2.0, 3.0]})
 
-    ev = FidelityEvaluation(
-        real, synth, categorical_cols=[], continuous_cols=["num"]
-    )
+    ev = FidelityEvaluation(real, synth, categorical_cols=[], continuous_cols=["num"])
     results = ev.evaluate()
 
     assert results["continuous_score"] is None
@@ -162,14 +157,18 @@ def test_all_null_continuous_column_is_unavailable():
 
 
 def test_correlation_unavailable_when_continuous_columns_are_all_null():
-    real = pd.DataFrame({
-        "a": [None, None, None],
-        "b": [None, None, None],
-    })
-    synth = pd.DataFrame({
-        "a": [None, None, None],
-        "b": [None, None, None],
-    })
+    real = pd.DataFrame(
+        {
+            "a": [None, None, None],
+            "b": [None, None, None],
+        }
+    )
+    synth = pd.DataFrame(
+        {
+            "a": [None, None, None],
+            "b": [None, None, None],
+        }
+    )
 
     ev = FidelityEvaluation(
         real, synth, categorical_cols=[], continuous_cols=["a", "b"]
