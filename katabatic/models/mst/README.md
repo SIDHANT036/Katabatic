@@ -1,5 +1,7 @@
 # Maximum Spanning Tree (MST)
 
+## Overview
+
 This module integrates the Maximum Spanning Tree (MST) synthetic data generator from SmartNoise Synth into Katabatic.
 
 MST is a differentially private synthetic data generation method designed primarily for discrete and categorical tabular data. It learns relationships between attributes using a maximum spanning tree and generates synthetic records while respecting a specified differential privacy budget.

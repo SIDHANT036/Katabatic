@@ -39,6 +39,22 @@ pipeline.run(
 
 See `benchmarks/examples/medgan/` for full runs.
 
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `encoder_dim`, `latent_dim` | `128`, `128` | Autoencoder encoder and latent sizes. |
+| `generator_hidden_dim`, `discriminator_hidden_dim` | `128` | Hidden layer sizes. |
+| `generator_num_layers`, `discriminator_num_layers` | `2` | Number of layers. |
+| `ae_pretrain_epochs` | `100` | Autoencoder pretraining epochs. |
+| `gan_epochs` | `1000` | GAN training epochs. |
+| `batch_size` | `1000` | Training batch size. |
+| `ae_lr`, `generator_lr`, `discriminator_lr` | `1e-3` | Learning rates. |
+| `dropout` | `0.1` | Dropout rate. |
+| `bn_decay` | `0.99` | Batch-normalisation decay. |
+| `random_state` | `42` | Seed. |
+| `device` | `None` | Torch device; chosen automatically when `None`. |
+
 ## Key Features
 
 - 🏥 Designed for binary/count medical records
@@ -71,3 +87,9 @@ Discriminator (Real vs Fake)
   year={2017}
 }
 ```
+
+## Evaluation and Known Limitations
+
+Benchmark scripts for all five datasets are in [benchmarks/examples/medgan/](../../../benchmarks/examples/medgan/). Results are written to the Katabatic results folder in the standard six-dimension format.
+
+MedGAN is designed for binary and count medical records. On general tabular benchmarks it can lose the class label (label collapse), so its utility scores should be read with that in mind.

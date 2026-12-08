@@ -105,6 +105,10 @@ Unlike neural-network-based generative models, GMM does not require epochs or ba
 
 ***
 
+## Usage
+
+Benchmark scripts for all five datasets are in [benchmarks/examples/gmm/](../../../benchmarks/examples/gmm/). Each script trains the model on one dataset, samples synthetic data and runs the Katabatic evaluation.
+
 ## Data Processing
 
 **Categorical features**:

@@ -137,3 +137,9 @@ model.train(
 # Returns one DataFrame: synthetic feature columns followed by the label column.
 synthetic_df = model.sample(1000)
 ```
+
+## References
+
+Watson, D. S., Blesch, K., Kapar, J. and Wright, M. N. (2023). *Adversarial Random Forests for Density Estimation and Generative Modeling.* Proceedings of the 26th International Conference on Artificial Intelligence and Statistics (AISTATS).
+
+This implementation is Katabatic's own, built on scikit-learn, and does not depend on the `arfpy` package.

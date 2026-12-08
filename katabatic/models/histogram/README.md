@@ -56,6 +56,14 @@ TrainTestSplitPipeline(model=HistogramModel()).run(
 
 Benchmark scripts for all five datasets live in [benchmarks/examples/histogram/](../../../benchmarks/examples/histogram/).
 
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `random_state` | `42` | Seed for the random number generator used when sampling. `sample(n, seed=...)` can override it per call. |
+
+The model has no other settings: it fits one independent histogram per column, so there are no epochs, batch sizes or learning rates to tune.
+
 ## How It Works
 
 During training, the Histogram model:

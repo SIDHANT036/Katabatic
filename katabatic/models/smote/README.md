@@ -88,6 +88,24 @@ Evaluation pipeline Benchmark Scripts for each dataset:
 
 ---
 
+## Usage
+
+```python
+from katabatic.models.smote import SMOTEModel
+
+model = SMOTEModel(variant="smote", k_neighbors=5, random_state=42)
+```
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `variant` | `"smote"` | One of `"smote"`, `"smotenc"` or `"smoten"`, for numeric, mixed and fully categorical data. |
+| `k_neighbors` | `5` | Number of nearest neighbours used to interpolate new rows. |
+| `sampling_strategy` | `"auto"` | Passed to the resampler to decide how many rows to generate per class. |
+| `random_state` | `42` | Seed for reproducible sampling. |
+| `categorical_features` | `None` | Column names or indices treated as categorical (for `"smotenc"` and `"smoten"`). |
+
+Benchmark scripts for all five datasets are in [benchmarks/examples/smote/](../../../benchmarks/examples/smote/).
+
 ## References
 
 1. Chawla, N. V., Bowyer, K. W., Hall, L. O., & Kegelmeyer, W. P. (2002). **SMOTE: Synthetic Minority Over-sampling Technique.** *Journal of Artificial Intelligence Research, 16*, 321–357. DOI: 10.1613/jair.953.

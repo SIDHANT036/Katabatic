@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FairTabDiffusion was undertrained on car (about 500 steps); its car script now trains for at least `MIN_GENERATOR_STEPS` steps through `epochs_for_steps` (car utility 0.44 to 0.70).
 - GReaT on car trained for 2 epochs and did not learn the label; it now uses 10 (car utility 0.07 to 0.66).
 - ARF generated its label apart from the features; the label is now generated jointly.
+- TabSyn benchmark scripts now sample through a seeded `sample_dataframe` helper, so the stability dimension is reported for TabSyn on all five datasets.
+- Fidelity evaluation reports all-null and empty categorical or continuous columns, and a correlation score with no usable columns, as unavailable instead of failing (deliverable K1).
+- `filelock` 4.2.12 -> 4.3.3, clearing the `pip-audit` advisories that failed CI.
+- CI pre-installs the CPU `torch` version that `poetry.lock` pins, rather than the newest release, so the integration jobs install the same `torch` as the lock file.
+- README completeness: added the missing Parameters, Usage, Overview, References and Evaluation sections to the ARF, Histogram, MST, Naive Bayes, SMOTE, CoDi, GMM and MedGAN READMEs, so `benchmarks/check_readmes.py` reports every model README as complete.
 
 ## [1.1.0] - 2026-09-26
 

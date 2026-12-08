@@ -45,6 +45,15 @@ A random seed can be provided to make synthetic data generation reproducible. `n
 
 To persist fitted state for later reload via `NaiveBayesModel.load_from_ref()`, pass `artifact_state_dir=...` to `train()`.
 
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `laplace_alpha` | `1.0` | Laplace smoothing added to categorical counts so unseen category and class combinations keep a non-zero probability. |
+| `seed` | `42` | Seed for the random number generator used when sampling. |
+
+`train()` also takes `categorical_cols` and `continuous_cols`, as shown in the usage example above.
+
 ## Evaluation
 
 `model.evaluate(real_df, target_col=..., test_data=...)`, inherited from `Model`, scores the fitted model on Katabatic's six dimensions (fidelity, utility via TSTR, diversity, privacy, consistency and stability) and returns an `EvaluationReport` (`report.dimension_scores`, `report.composite_score`).
@@ -98,3 +107,7 @@ The model runs within the existing Katabatic Poetry environment.
 Naive Bayes provides a **fast, lightweight baseline** for class-conditional synthetic tabular data generation. It performs well on several benchmark dimensions and integrates directly with the Katabatic framework.
 
 However, its simplicity limits its ability to reproduce complex feature relationships, making it best suited as a **baseline or comparison model** rather than a replacement for more advanced generative approaches.
+
+## References
+
+This is the standard class-conditional Naive Bayes model, used here as a generator rather than a classifier. It follows the textbook formulation with Laplace smoothing for categorical features and Gaussian densities for continuous features. It is a Katabatic baseline and is not based on a single research paper.

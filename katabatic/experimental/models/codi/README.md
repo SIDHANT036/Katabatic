@@ -53,6 +53,23 @@ pipeline.run(
 
 See `benchmarks/examples/codi/` for full runs.
 
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `n_steps` | `50` | Diffusion timesteps. |
+| `beta_1`, `beta_T` | `1e-5`, `0.02` | Start and end values of the diffusion noise schedule. |
+| `encoder_dim_con`, `encoder_dim_dis` | `(64, 128, 256)` | Encoder sizes for the continuous and discrete models. |
+| `nf_con`, `nf_dis` | `16`, `64` | Embedding feature sizes. |
+| `activation` | `"relu"` | One of `relu`, `elu`, `lrelu`, `swish`. |
+| `epochs` | `30` | Training epochs. |
+| `batch_size` | `512` | Training batch size. |
+| `lr_con`, `lr_dis` | `2e-3` | Learning rates for the two models. |
+| `grad_clip` | `1.0` | Gradient clipping value. |
+| `lambda_con`, `lambda_dis` | `0.2` | Weights of the contrastive loss terms. |
+| `random_state` | `42` | Seed. |
+| `device` | `None` | Torch device; chosen automatically when `None`. |
+
 ## Key Features
 
 - 🎯 Handles mixed-type tabular data (continuous + categorical)

@@ -262,6 +262,8 @@ jobs:
         with:
           packages: any::synthpop
 
+      # Keep this in step with poetry.lock: a newer CPU torch is replaced by the locked build
+      # during `poetry install`, which leaves a broken mix of CPU and CUDA libraries.
       - name: Pre-install CPU torch (same version as poetry.lock)
         if: matrix.torch
         run: |
