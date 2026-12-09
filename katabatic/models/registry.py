@@ -171,11 +171,11 @@ class ModelRegistry:
             "extra": "fairtabdiffusion",
             "supported": True,
         },
-        "tabebm": {
-            "module": "katabatic.experimental.models.tabebm.models",
-            "class": "TabEBMModel",
-            "dependencies": ["numpy", "pandas", "sklearn"],
-            "extra": "tabebm",
+        "copyfloor": {
+            "module": "katabatic.experimental.models.copyfloor.models",
+            "class": "CopyFloorModel",
+            "dependencies": ["numpy", "pandas"],
+            "extra": "copyfloor",
             "supported": False,
         },
         "smote": {
