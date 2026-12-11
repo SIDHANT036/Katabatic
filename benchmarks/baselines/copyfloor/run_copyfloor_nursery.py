@@ -17,7 +17,7 @@ from runner import (  # noqa: E402
     save_synthetic,
 )
 
-from katabatic.experimental.models.copyfloor import CopyFloorModel  # noqa: E402
+from katabatic.baselines.copyfloor import CopyFloorModel  # noqa: E402
 
 start_time = perf_counter()
 

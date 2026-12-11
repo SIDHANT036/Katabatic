@@ -17,7 +17,7 @@ from runner import (  # noqa: E402
     save_synthetic,
 )
 
-from katabatic.experimental.models.copyfloor import CopyFloorModel  # noqa: E402
+from katabatic.baselines.copyfloor import CopyFloorModel  # noqa: E402
 
 start_time = perf_counter()
 
@@ -78,20 +78,19 @@ def get_system_run_details() -> None:
 
 
 config = RunConfig(
-    dataset_name="magic",
+    dataset_name="shuttle",
     model_name="copyfloor",
     categorical_cols=[],
     continuous_cols=[
-        "fLength",
-        "fWidth",
-        "fSize",
-        "fConc",
-        "fConc1",
-        "fAsym",
-        "fM3Long",
-        "fM3Trans",
-        "fAlpha",
-        "fDist",
+        "time",
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "a5",
+        "a6",
+        "a7",
+        "a8",
     ],
     target_col_raw="class",
     constraints={},
@@ -100,7 +99,7 @@ config = RunConfig(
 train_df, test_df, target_col, paths = preprocess_and_split(config)
 
 print("\n" + "=" * 60)
-print("STEP 3 - Train CopyFloor - Magic")
+print("STEP 3 - Train CopyFloor - Shuttle")
 print("=" * 60)
 
 model = CopyFloorModel(

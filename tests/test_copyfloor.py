@@ -1,6 +1,6 @@
 import pandas as pd
 
-from katabatic.experimental.models.copyfloor.models import CopyFloorModel
+from katabatic.baselines.copyfloor.models import CopyFloorModel
 
 
 def test_copyfloor_returns_training_rows(tmp_path):

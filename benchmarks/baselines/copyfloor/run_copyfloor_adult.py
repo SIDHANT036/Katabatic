@@ -17,11 +17,12 @@ from runner import (  # noqa: E402
     save_synthetic,
 )
 
-from katabatic.experimental.models.copyfloor import CopyFloorModel  # noqa: E402
+from katabatic.baselines.copyfloor import CopyFloorModel  # noqa: E402
 
 start_time = perf_counter()
 
 
+# Adding system and run duration summary
 def get_runtime_summary(
     time_diff,
     start_time,
@@ -78,28 +79,40 @@ def get_system_run_details() -> None:
 
 
 config = RunConfig(
-    dataset_name="shuttle",
+    dataset_name="adult",
     model_name="copyfloor",
-    categorical_cols=[],
+    categorical_cols=[
+        "workclass",
+        "education",
+        "education-num",
+        "marital-status",
+        "occupation",
+        "relationship",
+        "race",
+        "sex",
+        "native-country",
+    ],
     continuous_cols=[
-        "time",
-        "a1",
-        "a2",
-        "a3",
-        "a4",
-        "a5",
-        "a6",
-        "a7",
-        "a8",
+        "age",
+        "fnlwgt",
+        "capital-gain",
+        "capital-loss",
+        "hours-per-week",
     ],
     target_col_raw="class",
-    constraints={},
+    constraints={
+        "age": (17, 90),
+        "fnlwgt": (12285, 1490400),
+        "capital-gain": (0, 99999),
+        "capital-loss": (0, 4356),
+        "hours-per-week": (1, 99),
+    },
 )
 
 train_df, test_df, target_col, paths = preprocess_and_split(config)
 
 print("\n" + "=" * 60)
-print("STEP 3 - Train CopyFloor - Shuttle")
+print("STEP 3 - Train CopyFloor - Adult")
 print("=" * 60)
 
 model = CopyFloorModel(
@@ -139,6 +152,7 @@ evaluate(
     test_df,
 )
 
+# Adding system and run duration summary
 end_time = perf_counter()
 time_diff = end_time - start_time
 

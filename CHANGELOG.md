@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fidelity evaluation reports all-null and empty categorical or continuous columns, and a correlation score with no usable columns, as unavailable instead of failing (deliverable K1).
 - `filelock` 4.2.12 -> 4.3.3, clearing the `pip-audit` advisories that failed CI.
 - CI pre-installs the CPU `torch` version that `poetry.lock` pins, rather than the newest release, so the integration jobs install the same `torch` as the lock file.
+- Added the CopyFloor privacy-floor baseline (deliverable N1) under `katabatic/baselines/copyfloor/`, with run scripts in `benchmarks/baselines/copyfloor/`. It is kept out of the model registry and the benchmark grid, so the benchmark stays at 22 models and 110 results.
 - README completeness: added the missing Parameters, Usage, Overview, References and Evaluation sections to the ARF, Histogram, MST, Naive Bayes, SMOTE, CoDi, GMM and MedGAN READMEs, so `benchmarks/check_readmes.py` reports every model README as complete.
 
 ## [1.1.0] - 2026-09-26
