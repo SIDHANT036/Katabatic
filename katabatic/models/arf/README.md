@@ -82,11 +82,7 @@ The internal `_ARFEngine` automatically handles mixed tabular data types:
 ---
 
 ## Label Handling
-Labels are **not** passed through the ARF generative process. Instead:
-- `y` is stored from training
-- Synthetic labels are sampled from the empirical training label distribution using `sample(replace=True)`
-
-This guarantees all classes appear in correct proportions regardless of rarity.
+The label is generated jointly with the features. During training it is added to the feature table as one more column, so the model learns how the label depends on the features. Synthetic rows are drawn from the fitted model and the label column is split off afterwards. Sampling the label separately from the training label distribution would break that dependence, and a classifier trained on the synthetic data could not learn the label.
 
 ---
 
