@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Benchmark protocol and tooling in `benchmarks/`: `protocol.py` and `protocol.md` (seeds and training budgets), `check_protocol.py` and `check_results.py` (compliance and suspicious-result checkers), `run_all.py` (runs every job with skip, 2-hour timeout and failure reasons), `coverage.py` (coverage matrix and leaderboard), runtime and hardware reporting in every script, `great_timing.py` and `great_sampling.py` for GReaT.
 - `benchmarks/rescore_utility.py` re-scores stored reports with the new utility score without retraining; `--models` limits it to some models and `--apply` writes the result back, keeping the original as `*.before_rescore.json`.
 - READMEs for the GReaT and CTGAN models, with T3 2026 benchmark results.
+- `benchmarks/compare_results.py` compares two result folders metric by metric and reports what changed beyond a tolerance (`--markdown` for a table, `--strict` to exit 1 when they differ) (deliverable C2).
+- `benchmarks/export_results.py` writes one CSV row per model and dataset, with scores, status, seed, runtime, hardware and git commit (deliverable T2).
+- `docs/KNOWN_LIMITATIONS.md` lists the known limitations found while benchmarking, with status and evidence (deliverable T1).
 
 ### Changed
 - The utility score is now baseline-normalised: it measures how much of the real model's gain over a majority-class guesser the synthetic data keeps. Synthetic data with fewer than two usable classes scores 0 (`utility_method: "degenerate_synthetic_label"`). The earlier raw-delta score is kept as `utility_score_raw`. Utility and composite scores from earlier runs are lower and are not directly comparable.
