@@ -22,9 +22,9 @@ Last updated: 14 December 2026.
 
 ### CTGAN: adult results (integer columns, missing values)
 - **Symptom:** diversity coverage of 0.0 for `education-num` on adult, and missing values in the synthetic data (deliverable S2).
-- **Possible cause:** integer-coded columns coming back with a different type or out-of-range values, with unparseable values becoming NaN. **To confirm** from `tests/test_synthetic_dtypes.py` and whoever raised S2.
-- **Status:** Fixed on the evaluation side. Values compare type-neutrally, integer columns are rounded and clipped to the training range before evaluation, and consistency reports a clear error and is left out of the composite when data is incomplete.
-- **Evidence:** `CHANGELOG.md` (Unreleased, Fixed); `tests/test_synthetic_dtypes.py`.
+- **Likely cause:** numeric columns coming back as text or with a different type, with unparseable values becoming NaN when converted back. **To confirm** that this is the S2 case.
+- **Status:** Fixed. `align_numeric_dtypes` in `benchmarks/runner.py` converts text numbers back, reports the ones it can't parse, and integer columns are rounded and clipped to the training range before evaluation. Consistency also reports a clear error and is left out of the composite when data is incomplete.
+- **Evidence:** `tests/test_synthetic_dtypes.py`; `CHANGELOG.md` (Unreleased, Fixed).
 
 ### TabDDPM: local fallback instead of the published package
 - **Symptom:** results are indicative and are not a reproduction of the published TabDDPM.
