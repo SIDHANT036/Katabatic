@@ -117,7 +117,8 @@ class Model(ABC):
         target_col : str, optional
             Target column; defaults to the last column of ``real_data``.
         test_data : pd.DataFrame, optional
-            Held-out real data. When given, utility's TSTR and TRTR test on it.
+            Held-out real data. Utility's TSTR and TRTR test on it; privacy
+            calibrates training overlap against its feature rows.
         synthetic_data : pd.DataFrame, optional
             Data to score. Defaults to ``self.sample(len(real_data))``.
         dimensions : list[str], optional

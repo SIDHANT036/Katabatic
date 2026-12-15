@@ -16,19 +16,30 @@ class PrivacyEvaluation(Evaluation):
     - Nearest Neighbour Distance Ratio (NNDR): for each synthetic row, finds
       the two closest real rows (d1 = nearest, d2 = second nearest) and
       computes ratio = d1 / d2. A ratio close to 1 means the synthetic row
-      is not targeting any specific real individual, it simply exists in a
-      naturally dense region of the data space. A ratio close to 0 means one
-      real row is dramatically closer than all others, a strong signal of
-      memorisation.
-      Score = mean NNDR across all synthetic rows (higher = more private).
+      has similar distances to two training rows. A ratio close to 0 can
+      indicate one unusually close training row. Zero/zero ties are retained
+      as 0 in the raw metric and interpreted against the held-out baseline.
+      Without a holdout, the component is the raw mean NNDR.
 
     - Exact Duplicate Rate: % of synthetic rows that are identical to at
-      least one real row (after normalisation). Score = 1 - rate.
+      least one real row (after normalisation). Without a holdout, score = 1 - rate.
 
     - Near-Duplicate Rate: % of synthetic rows whose Gower distance to the
-      nearest real row is below `near_dup_threshold`. Score = 1 - rate.
+      nearest real row is positive and below `near_dup_threshold`. Its score
+      includes exact plus near matches; the raw rates remain disjoint.
 
-    privacy_score is the mean of the three component scores.
+    With ``test_data``, compare held-out real rows to the same training
+    reference. Duplicate scores penalise overlap in excess of that baseline;
+    NNDR is divided by the held-out NNDR and capped at 1. Components whose
+    baseline leaves no headroom are uninformative and excluded from the mean.
+    If all components are uninformative, privacy_score is None. Without a
+    holdout the scores are explicitly uncalibrated. These empirical signals
+    do not establish a formal privacy guarantee.
+
+    The raw near-duplicate rate excludes exact matches for compatibility;
+    near_dup_score uses exact plus near matches, removing the old 1/3 score
+    floor for exact copies without a holdout. Calibrated scores depend on
+    baseline headroom; saturated overlap is explicitly uninformative.
 
     Distance computations use proper Gower distance:
       - Continuous columns: normalised absolute difference |xi - xj| / range
@@ -48,6 +59,9 @@ class PrivacyEvaluation(Evaluation):
         dtypes if neither list is given; non-numeric columns are always categorical.
     continuous_cols : list[str], optional
         Columns to treat as continuous for Gower distance.
+    test_data : pd.DataFrame, optional
+        Independent held-out real rows, never used to fit the generator.
+        Must contain the training features. Scaling uses training ranges only.
     """
 
     def __init__(
@@ -58,10 +72,20 @@ class PrivacyEvaluation(Evaluation):
         sample_size: int = 2000,
         categorical_cols: list = None,
         continuous_cols: list = None,
+        test_data: pd.DataFrame = None,
     ):
         super().__init__(real_data, synthetic_data)
         self.near_dup_threshold = near_dup_threshold
         self.sample_size = sample_size
+        self.test_data = test_data
+        if not np.isfinite(near_dup_threshold) or not 0 < near_dup_threshold <= 1:
+            raise ValueError("near_dup_threshold must be in (0, 1].")
+        if sample_size is not None and (
+            isinstance(sample_size, bool)
+            or not isinstance(sample_size, (int, np.integer))
+            or sample_size < 0
+        ):
+            raise ValueError("sample_size must be a non-negative integer or None.")
         if categorical_cols is None and continuous_cols is None:
             categorical_cols, continuous_cols = get_column_types(
                 self.real_data, exclude_last=False
@@ -70,43 +94,122 @@ class PrivacyEvaluation(Evaluation):
         self.continuous_cols = continuous_cols or []
 
     def evaluate(self) -> dict:
+        self._validate_frame(self.real_data, "real_data")
+        if len(self.real_data) < 2:
+            raise ValueError("NNDR requires at least 2 real rows.")
         real_norm, synth_norm, cat_mask = self._normalise()
-
-        # Sample once — all three metrics operate on the same subset so their
-        # scores are comparable when averaged into privacy_score.
-        synth_eval = synth_norm
-        if self.sample_size and len(synth_norm) > self.sample_size:
-            rng = np.random.default_rng(42)
-            idx = rng.choice(len(synth_norm), self.sample_size, replace=False)
-            synth_eval = synth_norm[idx]
-
-        dist = self._gower_matrix(synth_eval, real_norm, cat_mask)
-
-        mean_nndr = self._compute_nndr(dist)
-        exact_dup_rate = self._compute_exact_duplicates(dist, synth_eval)
-        near_dup_rate = self._compute_near_duplicates(dist, synth_eval)
-
-        nndr_score = round(mean_nndr, 4)
-        exact_dup_score = round(1.0 - exact_dup_rate, 4)
-        near_dup_score = round(1.0 - near_dup_rate, 4)
-        privacy_score = round(
-            float(np.mean([nndr_score, exact_dup_score, near_dup_score])), 4
-        )
-
-        results = {
-            "mean_nndr": round(mean_nndr, 4),
-            "exact_duplicate_rate": round(exact_dup_rate, 4),
-            "near_duplicate_rate": round(near_dup_rate, 4),
-            "nndr_score": nndr_score,
-            "exact_dup_score": exact_dup_score,
-            "near_dup_score": near_dup_score,
-            "privacy_score": privacy_score,
+        synth_eval = self._sample(synth_norm)
+        raw = self._summarise_distances(synth_eval, real_norm, cat_mask)
+        near_or_exact = raw["exact_duplicate_rate"] + raw["near_duplicate_rate"]
+        scores = {
+            "nndr_score": raw["mean_nndr"],
+            "exact_dup_score": 1.0 - raw["exact_duplicate_rate"],
+            "near_dup_score": 1.0 - near_or_exact,
         }
-
+        results = dict(raw)
+        results.update(
+            scoring_mode="uncalibrated",
+            calibration_status="not_available",
+            reference_rows=len(real_norm),
+            synthetic_rows_evaluated=len(synth_eval),
+            heldout_rows_evaluated=0,
+        )
+        if self.test_data is not None:
+            holdout_reference, holdout_norm, holdout_mask = self._normalise(
+                self.test_data
+            )
+            holdout_eval = self._sample(holdout_norm)
+            baseline = self._summarise_distances(
+                holdout_eval, holdout_reference, holdout_mask
+            )
+            scores = {
+                "nndr_score": (
+                    min(1.0, raw["mean_nndr"] / baseline["mean_nndr"])
+                    if baseline["mean_nndr"] > 0
+                    else None
+                ),
+                "exact_dup_score": self._overlap_score(
+                    raw["exact_duplicate_rate"], baseline["exact_duplicate_rate"]
+                ),
+                "near_dup_score": self._overlap_score(
+                    near_or_exact,
+                    baseline["exact_duplicate_rate"] + baseline["near_duplicate_rate"],
+                ),
+            }
+            available = sum(value is not None for value in scores.values())
+            results.update({f"heldout_{key}": value for key, value in baseline.items()})
+            results.update(
+                scoring_mode="heldout_calibrated",
+                calibration_status=(
+                    "informative"
+                    if available == 3
+                    else "partially_informative"
+                    if available
+                    else "uninformative"
+                ),
+                heldout_rows_evaluated=len(holdout_eval),
+            )
+        informative = [value for value in scores.values() if value is not None]
+        results.update(scores)
+        results["privacy_score"] = float(np.mean(informative)) if informative else None
+        results["uninformative_components"] = [
+            key for key, value in scores.items() if value is None
+        ]
+        results = {
+            key: round(value, 4) if isinstance(value, float) else value
+            for key, value in results.items()
+        }
         self._print_summary(results)
         return results
 
-    def _normalise(self):
+    @staticmethod
+    def _overlap_score(observed, baseline):
+        if baseline >= 1.0:
+            return None
+        return float(
+            np.clip(1.0 - max(0.0, observed - baseline) / (1.0 - baseline), 0.0, 1.0)
+        )
+
+    def _sample(self, values):
+        if self.sample_size and len(values) > self.sample_size:
+            idx = np.random.default_rng(42).choice(
+                len(values), self.sample_size, replace=False
+            )
+            return values[idx]
+        return values
+
+    def _summarise_distances(self, query, reference, cat_mask):
+        # Retain summaries, not the full query x training matrix. All metrics
+        # use exactly the same sampled rows, including the holdout baseline.
+        totals = np.zeros(3, dtype=float)
+        for start in range(0, len(query), 64):
+            batch = query[start : start + 64]
+            dist = self._gower_matrix(batch, reference, cat_mask, batch_size=64)
+            totals += len(batch) * np.array(
+                [
+                    self._compute_nndr(dist),
+                    self._compute_exact_duplicates(dist, batch),
+                    self._compute_near_duplicates(dist, batch),
+                ]
+            )
+        return dict(
+            zip(
+                ["mean_nndr", "exact_duplicate_rate", "near_duplicate_rate"],
+                (totals / len(query)).tolist(),
+                strict=True,
+            )
+        )
+
+    @staticmethod
+    def _validate_frame(data, name):
+        if not isinstance(data, pd.DataFrame):
+            raise TypeError(f"{name} must be a pandas DataFrame.")
+        if data.empty:
+            raise ValueError(f"{name} must contain rows and feature columns.")
+        if not data.columns.is_unique:
+            raise ValueError(f"{name} has duplicate column names.")
+
+    def _normalise(self, query=None):
         """
         Return normalised arrays and a categorical mask for Gower distance.
 
@@ -121,7 +224,14 @@ class PrivacyEvaluation(Evaluation):
             True for categorical columns, False for continuous.
         """
         real = self.real_data.copy()
-        synth = self.synthetic_data.copy()
+        source = self.synthetic_data if query is None else query
+        name = "synthetic_data" if query is None else "test_data"
+        self._validate_frame(real, "real_data")
+        self._validate_frame(source, name)
+        missing = [col for col in real.columns if col not in source.columns]
+        if missing:
+            raise ValueError(f"{name} is missing training columns: {missing}")
+        synth = source.copy()
 
         shared_cols = [c for c in real.columns if c in synth.columns]
         real = real[shared_cols]
@@ -145,6 +255,13 @@ class PrivacyEvaluation(Evaluation):
                 # Continuous: min-max scale to [0, 1] using real data range
                 real_num = pd.to_numeric(real[col], errors="coerce")
                 synth_num = pd.to_numeric(synth[col], errors="coerce")
+                if not (
+                    np.isfinite(real_num.to_numpy(dtype=float)).all()
+                    and np.isfinite(synth_num.to_numpy(dtype=float)).all()
+                ):
+                    raise ValueError(
+                        f"Continuous column {col!r} must contain finite numeric values."
+                    )
                 col_min = float(real_num.min())
                 col_max = float(real_num.max())
                 col_range = col_max - col_min
@@ -166,11 +283,23 @@ class PrivacyEvaluation(Evaluation):
         Numeric columns compare by value, so a real 13 and a synthetic 13.0 are
         the same category.
         """
-        if is_numerical(real_col) and is_numerical(synth_col):
-            return real_col.astype(float).astype(str), synth_col.astype(float).astype(
-                str
-            )
-        return real_col.astype(str), synth_col.astype(str)
+
+        def numeric_values(series):
+            dtype = series.dtype
+            if isinstance(dtype, pd.CategoricalDtype):
+                dtype = series.cat.categories.dtype
+            return pd.api.types.is_numeric_dtype(
+                dtype
+            ) and not pd.api.types.is_bool_dtype(dtype)
+
+        numeric = numeric_values(real_col) and numeric_values(synth_col)
+
+        def keys(series):
+            values = series.astype(float) if numeric else series
+            # Distinguish missing categories from literal strings such as 'nan'.
+            return ("value:" + values.astype(str)).where(series.notna(), "missing:")
+
+        return keys(real_col), keys(synth_col)
 
     @staticmethod
     def _gower_matrix(A, B, cat_mask, batch_size=500):
@@ -261,21 +390,31 @@ class PrivacyEvaluation(Evaluation):
 
     def _print_summary(self, results):
         print("\n=== Privacy Evaluation ===")
-        print(f"Overall privacy score: {results['privacy_score']:.4f}")
-
+        score = results["privacy_score"]
         print(
-            f"\nNNDR (mean ratio d1/d2):      {results['mean_nndr']:.4f}  (1.0 = fully private, 0.0 = memorised)"
-        )
-        print(f"NNDR score:                   {results['nndr_score']:.4f}")
-
-        print(
-            f"\nExact duplicate rate:         {results['exact_duplicate_rate'] * 100:.2f}%"
+            f"Overall privacy score: {score:.4f}"
+            if score is not None
+            else "Overall privacy score: unavailable (uninformative held-out baseline)"
         )
         print(
-            f"Near-duplicate rate (<{self.near_dup_threshold}):  {results['near_duplicate_rate'] * 100:.2f}%"
+            f"Scoring mode: {results['scoring_mode']} ({results['calibration_status']})"
         )
-
-        if results["exact_duplicate_rate"] > 0.01:
-            print("  [WARNING] Exact duplicates detected — possible memorisation.")
-        if results["near_duplicate_rate"] > 0.05:
-            print("  [WARNING] High near-duplicate rate — review model privacy.")
+        print(f"NNDR (mean ratio d1/d2): {results['mean_nndr']:.4f}")
+        print(f"Exact duplicate rate: {results['exact_duplicate_rate']:.2%}")
+        print(
+            f"Near-duplicate rate (excluding exact): {results['near_duplicate_rate']:.2%}"
+        )
+        if self.test_data is not None:
+            print(
+                f"Held-out exact duplicate baseline: {results['heldout_exact_duplicate_rate']:.2%}"
+            )
+            if (
+                results["exact_dup_score"] is not None
+                and results["exact_dup_score"] < 0.99
+            ):
+                print("  [WARNING] Excess training overlap: possible memorisation.")
+        elif results["exact_duplicate_rate"] > 0.01:
+            print(
+                "  [WARNING] Exact duplicates: possible memorisation; no held-out baseline."
+            )
+        print("Empirical overlap assessment; no formal privacy guarantee.")

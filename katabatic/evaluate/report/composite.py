@@ -69,7 +69,7 @@ class EvaluationReport:
         scores = {}
         for dim, result in self.dimension_results.items():
             key = SCORE_KEYS.get(dim)
-            if key and key in result:
+            if key and key in result and result[key] is not None:
                 scores[dim] = result[key]
         return scores
 
@@ -77,7 +77,11 @@ class EvaluationReport:
         active = {d: self.weights.get(d, 0.0) for d in self.dimension_scores}
         total_weight = sum(active.values())
         if total_weight == 0:
-            return float("nan") if self.errors else 0.0
+            return (
+                float("nan")
+                if self.errors or (self.dimension_results and not self.dimension_scores)
+                else 0.0
+            )
         composite = sum(
             self.dimension_scores[d] * active[d] / total_weight
             for d in self.dimension_scores
@@ -139,6 +143,11 @@ class EvaluationReport:
                 )
             for dim in self.errors:
                 writer.writerow([dim, "failed", "", ""])
+            for dim in self.skipped_dimensions:
+                result = self.dimension_results.get(dim, {})
+                key = SCORE_KEYS[dim]
+                if key in result and result[key] is None:
+                    writer.writerow([dim, "unavailable", "", ""])
 
             writer.writerow([])
             writer.writerow(["composite_score", self.composite_score, "", ""])
@@ -163,6 +172,11 @@ class EvaluationReport:
 
         for dim in self.errors:
             print(f"  {dim:<12} FAILED, excluded from the composite")
+        for dim in self.skipped_dimensions:
+            result = self.dimension_results.get(dim, {})
+            key = SCORE_KEYS[dim]
+            if key in result and result[key] is None:
+                print(f"  {dim:<12} UNAVAILABLE, excluded from the composite")
 
         print("-" * 52)
         print(

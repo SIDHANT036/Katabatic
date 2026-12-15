@@ -6,10 +6,7 @@ import pytest
 from katabatic.evaluate.privacy.evaluation import PrivacyEvaluation
 
 
-def test_exact_copy_synthetic_data_floors_at_one_third():
-    # Documented behavior (see to_fix.md): exact-copy synthetic data can never
-    # score below ~0.333, since near_dup_score is structurally pegged at 1.0
-    # once exact duplicates are excluded from that component.
+def test_exact_copy_synthetic_data_scores_zero_without_holdout():
     real = pd.DataFrame({"num": [1.0, 2.0, 3.0, 4.0, 5.0]})
     synth = real.copy()
     ev = PrivacyEvaluation(real, synth, categorical_cols=[], continuous_cols=["num"])
@@ -18,8 +15,9 @@ def test_exact_copy_synthetic_data_floors_at_one_third():
     assert results["exact_duplicate_rate"] == 1.0
     assert results["nndr_score"] == 0.0
     assert results["exact_dup_score"] == 0.0
-    assert results["near_dup_score"] == 1.0
-    assert results["privacy_score"] == pytest.approx(1 / 3, abs=1e-3)
+    assert results["near_dup_score"] == 0.0
+    assert results["privacy_score"] == 0.0
+    assert results["scoring_mode"] == "uncalibrated"
 
 
 def test_disjoint_data_scores_high_privacy():
@@ -92,15 +90,12 @@ def test_near_duplicate_detection_within_threshold():
     assert results["exact_duplicate_rate"] == 0.0
 
 
-def test_no_shared_columns_yields_nan_distance_and_zero_rates():
+def test_no_shared_columns_raises_clear_error():
     real = pd.DataFrame({"a": [1.0, 2.0, 3.0]})
     synth = pd.DataFrame({"b": [1.0, 2.0]})
     ev = PrivacyEvaluation(real, synth, categorical_cols=[], continuous_cols=["a"])
-    results = ev.evaluate()
-    # No shared columns -> d=0 -> distance matrix is NaN (0/0), so neither the
-    # exact- nor near-duplicate checks (which compare against 0.0) ever fire.
-    assert results["exact_duplicate_rate"] == 0.0
-    assert results["near_duplicate_rate"] == 0.0
+    with pytest.raises(ValueError, match="column"):
+        ev.evaluate()
 
 
 def test_print_summary_warns_on_high_duplicate_rates(capsys):
