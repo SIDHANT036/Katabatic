@@ -55,12 +55,12 @@ Last updated: 14 December 2026.
 - **Status:** Open. The copy floor is kept out of the registry and the benchmark grid, but a model that memorised its data would score the same way. Privacy carries 15% of the weight.
 - **Evidence:** `benchmarks/export_results.py`; `katabatic/baselines/copyfloor/`.
 
-### Privacy score bottoms out at 0.333 for exact copies
+### Historical privacy scores bottomed out at 0.333 for exact copies
 - **Symptom:** the copy floor scores exactly 0.3333 on all five datasets (NNDR 0, 100% exact duplicates, 0% near-duplicates).
 - **Cause:** the privacy score is the mean of three parts: NNDR, one minus the exact-duplicate rate, and one minus the near-duplicate rate. The near-duplicate count deliberately excludes distance 0, so it isn't double-counted with the exact-duplicate part. Exact copies therefore score 1.0 on that part: (0 + 0 + 1) / 3.
-- **Status:** Open. This is by design, but a model that copies its training data can't score below 0.333.
+- **Status:** Fixed for new evaluations by task 7. The raw near-duplicate rate remains exclusive, but its score now includes exact matches. With `test_data`, privacy also calibrates overlap against held-out real rows. Saturated baselines are explicitly uninformative and excluded from the score. Historical result files retain the earlier formula until re-evaluated.
 - **Evidence:** `katabatic/evaluate/privacy/evaluation.py` (`_compute_near_duplicates`).
-- **Action:** read the exact-duplicate rate and NNDR next to the privacy score.
+- **Action:** read raw overlap rates, scoring mode and calibration status next to the privacy score; compare runs evaluated under the same formula. See `docs/tasks/ITEM7_PRIVACY_SCORING.md`.
 
 ### Suspicious-results checker: majority-class false positives
 - **Symptom:** the copy floor is flagged on car for LR (0.691) and LinearSVM (0.704) against a majority baseline of 0.699, but on real data those classifiers score 0.688 and 0.702.

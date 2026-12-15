@@ -121,7 +121,8 @@ class SyntheticEvaluationPipeline:
             Target column name. Required for Utility and Consistency dimensions.
         test_data : pd.DataFrame, optional
             Held-out test split. When provided, both TSTR and TRTR in the
-            Utility dimension test on this set for a fair comparison.
+            Utility dimension test on this set for a fair comparison. Privacy
+            also uses its features as the real-data overlap baseline.
         constraints : dict[str, tuple], optional
             Per-column bounds for Consistency constraint checking.
             Format: {'col': (min_val, max_val)}. Use None for unbounded side.
@@ -228,6 +229,11 @@ class SyntheticEvaluationPipeline:
         if dim == "privacy":
             return PrivacyEvaluation(
                 **shared,
+                test_data=(
+                    test_data.drop(columns=[target_col], errors="ignore")
+                    if isinstance(test_data, pd.DataFrame)
+                    else test_data
+                ),
                 near_dup_threshold=self.near_dup_threshold,
                 sample_size=self.privacy_sample_size,
                 categorical_cols=self.categorical_cols,
