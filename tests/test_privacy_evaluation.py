@@ -92,15 +92,12 @@ def test_near_duplicate_detection_within_threshold():
     assert results["exact_duplicate_rate"] == 0.0
 
 
-def test_no_shared_columns_yields_nan_distance_and_zero_rates():
+def test_no_shared_columns_raises_clear_error():
     real = pd.DataFrame({"a": [1.0, 2.0, 3.0]})
     synth = pd.DataFrame({"b": [1.0, 2.0]})
     ev = PrivacyEvaluation(real, synth, categorical_cols=[], continuous_cols=["a"])
-    results = ev.evaluate()
-    # No shared columns -> d=0 -> distance matrix is NaN (0/0), so neither the
-    # exact- nor near-duplicate checks (which compare against 0.0) ever fire.
-    assert results["exact_duplicate_rate"] == 0.0
-    assert results["near_duplicate_rate"] == 0.0
+    with pytest.raises(ValueError, match="column"):
+        ev.evaluate()
 
 
 def test_print_summary_warns_on_high_duplicate_rates(capsys):

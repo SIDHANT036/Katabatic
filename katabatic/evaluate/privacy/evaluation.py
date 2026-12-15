@@ -110,7 +110,8 @@ class PrivacyEvaluation(Evaluation):
         """
         Return normalised arrays and a categorical mask for Gower distance.
 
-        Continuous columns: min-max scaled to [0, 1] using real data range.
+        Continuous columns: scaled using the real data range. Synthetic values
+        may lie outside [0, 1]; the distance contribution is capped, not the data.
         Categorical columns: label-encoded to integer codes (used for == comparison).
 
         Returns
@@ -145,9 +146,20 @@ class PrivacyEvaluation(Evaluation):
                 # Continuous: min-max scale to [0, 1] using real data range
                 real_num = pd.to_numeric(real[col], errors="coerce")
                 synth_num = pd.to_numeric(synth[col], errors="coerce")
+                if not (
+                    np.isfinite(real_num.to_numpy(dtype=float)).all()
+                    and np.isfinite(synth_num.to_numpy(dtype=float)).all()
+                ):
+                    raise ValueError(
+                        f"Continuous column {col!r} must contain finite numeric values."
+                    )
                 col_min = float(real_num.min())
                 col_max = float(real_num.max())
                 col_range = col_max - col_min
+                if not np.isfinite(col_range):
+                    raise ValueError(
+                        f"Continuous column {col!r} has an unsupported range."
+                    )
                 if col_range > 0:
                     real_out[:, i] = (
                         real_num.fillna(col_min).values - col_min
@@ -155,7 +167,10 @@ class PrivacyEvaluation(Evaluation):
                     synth_out[:, i] = (
                         synth_num.fillna(col_min).values - col_min
                     ) / col_range
-                # else constant column — stays 0
+                else:
+                    # With no training range, use equality: differing synthetic
+                    # values must not silently become exact copies of the constant.
+                    synth_out[:, i] = (synth_num.to_numpy() != col_min).astype(float)
 
         return real_out, synth_out, cat_mask
 
@@ -180,14 +195,31 @@ class PrivacyEvaluation(Evaluation):
 
         Gower distance per column:
           - Categorical: 0 if A[i,j] == B[k,j], else 1
-          - Continuous:  |A[i,j] - B[k,j]|  (already normalised to [0,1])
+          - Continuous: min(|A[i,j] - B[k,j]|, 1), using training-range scaling
 
         Final distance = mean over all columns → value in [0, 1].
 
         Computed in batches to avoid memory issues on large datasets.
         """
+        A = np.asarray(A, dtype=float)
+        B = np.asarray(B, dtype=float)
+        cat_mask = np.asarray(cat_mask, dtype=bool)
+        if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
+            raise ValueError(
+                "Gower inputs must be 2D arrays with the same column count."
+            )
         n, d = A.shape
         m = B.shape[0]
+        if d == 0:
+            raise ValueError("Gower distance requires at least one shared column.")
+        if n == 0 or m == 0:
+            raise ValueError("Gower distance requires non-empty input rows.")
+        if cat_mask.shape != (d,):
+            raise ValueError("cat_mask must contain one entry per column.")
+        if not isinstance(batch_size, (int, np.integer)) or batch_size <= 0:
+            raise ValueError("batch_size must be a positive integer.")
+        if not np.isfinite(A).all() or not np.isfinite(B).all():
+            raise ValueError("Gower inputs must contain finite values.")
         dist = np.zeros((n, m), dtype=np.float32)
         cont_mask = ~cat_mask
 
@@ -199,10 +231,14 @@ class PrivacyEvaluation(Evaluation):
 
             if np.any(cont_mask):
                 # Continuous: absolute difference, shape (batch, m, n_cont)
-                cont_diff = np.abs(
-                    A_batch[:, np.newaxis, :][:, :, cont_mask]
-                    - B[np.newaxis, :, :][:, :, cont_mask]
-                )
+                # Cap each contribution, preserving positive distances outside
+                # the training range. Clipping coordinates would create copies.
+                with np.errstate(over="ignore"):
+                    cont_diff = np.abs(
+                        A_batch[:, np.newaxis, :][:, :, cont_mask]
+                        - B[np.newaxis, :, :][:, :, cont_mask]
+                    )
+                np.minimum(cont_diff, 1.0, out=cont_diff)
                 batch_dist += cont_diff.sum(axis=2)
 
             if np.any(cat_mask):
@@ -213,7 +249,7 @@ class PrivacyEvaluation(Evaluation):
                 ).astype(np.float32)
                 batch_dist += cat_diff.sum(axis=2)
 
-            dist[start:end] = batch_dist / d
+            dist[start:end] = np.clip(batch_dist / d, 0.0, 1.0)
 
         return dist
 
