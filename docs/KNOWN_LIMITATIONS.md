@@ -22,8 +22,19 @@ Last updated: 14 December 2026.
 
 ### CTGAN: adult results (integer columns, missing values)
 - **Symptom:** diversity coverage of 0.0 for `education-num` on adult, and missing values in the synthetic data (deliverable S2).
-- **Status:** Fixed on the evaluation side: values compare type-neutrally, and consistency reports a clear error and is left out of the composite when data is incomplete. **To confirm:** the exact cause of the NaN, from whoever raised S2.
-- **Evidence:** `CHANGELOG.md` (Fixed).
+- **Likely cause:** numeric columns coming back as text or with a different type, with unparseable values becoming NaN when converted back. **To confirm** that this is the S2 case.
+- **Status:** Fixed. `align_numeric_dtypes` in `benchmarks/runner.py` converts text numbers back, reports the ones it can't parse, and integer columns are rounded and clipped to the training range before evaluation. Consistency also reports a clear error and is left out of the composite when data is incomplete.
+- **Evidence:** `tests/test_synthetic_dtypes.py`; `CHANGELOG.md` (Unreleased, Fixed).
+
+### CTGAN: weak utility on adult
+- **Symptom:** utility on adult is 0.39, the weakest CTGAN score, while fidelity and stability are high. The marginals are close, but the link between the features and the label is only partly kept.
+- **Status:** Open.
+- **Evidence:** `katabatic/models/ctgan/README.md` (results).
+
+### GReaT: adult and shuttle not run
+- **Symptom:** no results for adult and shuttle. Adult at the paper's 310 epochs would take weeks on a laptop, and shuttle needs a GPU. Both show as untested in `benchmarks/coverage.py`.
+- **Status:** Open. The protocol lists the epoch count for adult as an open question (deliverable 13). `benchmarks/great_timing.py` measures a short run and scales it to the full table.
+- **Evidence:** `katabatic/models/great/README.md`; `benchmarks/protocol.md`.
 
 ### TabDDPM: local fallback instead of the published package
 - **Symptom:** results are indicative and are not a reproduction of the published TabDDPM.
@@ -43,10 +54,11 @@ Last updated: 14 December 2026.
 - **Evidence:** `docs/EXPERIMENTAL_MODELS.md`.
 
 ### GANBLR: timeout on adult
-- **Symptom:** the run exceeds the 2-hour limit. `run_all.py` records it as `timeout`, a known limitation and not a failure.
+- **Symptom:** the Sprint 2 plan lists GANBLR on adult among the runs not yet finished, and it has been reported as a timeout. Not yet confirmed from a log. `run_all.py` stops a job after `--timeout` seconds (default 2 hours) and records `timeout`, a known limitation and not a failure.
+- **Not documented:** neither the GANBLR README nor `benchmarks/protocol.md` mentions it. GANBLR uses the standard training budget (100 epochs, 150 for large datasets; "to confirm" in the protocol), and training has no seed argument.
 - **Cause:** **To confirm.**
-- **Status:** Open. **To confirm** from `run_all_status.json` and the ganblr/adult log.
-- **Action:** record a safe setting, as was done for GReaT, or report the cell as a timeout.
+- **Status:** Open. **To confirm** from the ganblr/adult entry in `run_all_status.json`.
+- **Action:** record a safe setting, as was done for GReaT, or report the cell as a timeout, and add it to the GANBLR README.
 
 ## Evaluation and tooling
 
